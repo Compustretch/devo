@@ -48,7 +48,7 @@ Each module has its own configuration and provisioning requirements. Developers 
 
 The MCP toolserver is an independent Go module under `toolserver/`, with its own dependencies, tests, and Dockerfile. It has no imports from Devo and can be built or run without the Devo CLI. It hosts one Streamable HTTP endpoint and one shared tool catalog in a single container. Native tools execute in-process; the first is `day.get`, which requires the caller's IANA timezone. The bundled Grafana MCP provider runs as a stdio upstream process in the same container, and its tools appear under the `grafana.` namespace.
 
-Build the standalone image before enabling the service in a project:
+From a Devo source checkout, build the standalone image once on the Docker host before enabling the service in a project:
 
 ```sh
 cd toolserver
