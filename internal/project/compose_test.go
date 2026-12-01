@@ -296,7 +296,7 @@ func TestSettingsOverrideDefaultsAndTyposFail(t *testing.T) {
 	}
 }
 
-func TestToolserverIsStandaloneAndBuildsAggregateMCPHost(t *testing.T) {
+func TestToolserverUsesStandaloneImageWithoutGeneratingRuntimeSource(t *testing.T) {
 	root := t.TempDir()
 	if err := GenerateFiles(root, cfg("rust", "toolserver")); err != nil {
 		t.Fatal(err)
@@ -311,8 +311,14 @@ func TestToolserverIsStandaloneAndBuildsAggregateMCPHost(t *testing.T) {
 	if !ok {
 		t.Fatalf("compose has no toolserver service: %v", services)
 	}
-	if toolserver["image"] != "devo/toolserver:local" {
-		t.Errorf("toolserver image = %v, want devo/toolserver:local", toolserver["image"])
+	if toolserver["image"] != "toolserver:local" {
+		t.Errorf("toolserver image = %v, want toolserver:local", toolserver["image"])
+	}
+	if toolserver["pull_policy"] != "never" {
+		t.Errorf("toolserver pull_policy = %v, want never for the locally built image", toolserver["pull_policy"])
+	}
+	if _, exists := toolserver["build"]; exists {
+		t.Errorf("Devo must not build the toolserver from generated application files: %v", toolserver["build"])
 	}
 
 	environment, ok := toolserver["environment"].(map[string]any)
@@ -327,10 +333,6 @@ func TestToolserverIsStandaloneAndBuildsAggregateMCPHost(t *testing.T) {
 			t.Errorf("toolserver environment[%q] = %v, want %q", name, got, want)
 		}
 	}
-	build, ok := toolserver["build"].(map[string]any)
-	if !ok || build["dockerfile"] != "platform/toolserver/Dockerfile" {
-		t.Errorf("toolserver build config = %v, want project-local Dockerfile", toolserver["build"])
-	}
 	if _, exists := toolserver["depends_on"]; exists {
 		t.Errorf("toolserver must not depend on Grafana or datasource infrastructure: %v", toolserver["depends_on"])
 	}
@@ -342,61 +344,13 @@ func TestToolserverIsStandaloneAndBuildsAggregateMCPHost(t *testing.T) {
 	for _, path := range []string{
 		"platform/toolserver/Dockerfile",
 		"platform/toolserver/go.mod",
-		"platform/toolserver/go.sum",
 		"platform/toolserver/main.go",
-		"platform/toolserver/main_test.go",
-		"tests/toolserver_smoke.rs",
 	} {
-		if !exists(t, root, path) {
-			t.Errorf("generated toolserver file %s is missing", path)
+		if exists(t, root, path) {
+			t.Errorf("Devo must not generate toolserver implementation file %s into an application", path)
 		}
 	}
-
-	dockerfileBytes, err := os.ReadFile(filepath.Join(root, "platform/toolserver/Dockerfile"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	dockerfile := string(dockerfileBytes)
-	for _, want := range []string{
-		"FROM golang:1.26-alpine AS builder",
-		"RUN mkdir -p /out",
-		"&& go test ./...",
-		"FROM grafana/mcp-grafana:2.3.0",
-		"ENTRYPOINT [\"/usr/local/bin/devo-toolserver\"]",
-	} {
-		if !strings.Contains(dockerfile, want) {
-			t.Errorf("generated toolserver Dockerfile missing %q:\n%s", want, dockerfile)
-		}
-	}
-	if strings.Contains(dockerfile, "tempo") {
-		t.Error("the initial Grafana MCP provider must not enable Tempo")
-	}
-
-	serverBytes, err := os.ReadFile(filepath.Join(root, "platform/toolserver/main.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	serverSource := string(serverBytes)
-	for _, want := range []string{
-		"NewStreamableHTTPHandler",
-		"Stateless: true",
-		"day.get",
-		"grafana.",
-		"--transport",
-		"stdio",
-		"--disable-write",
-		"allowedHost",
-		"allowedOrigin",
-		"Access-Control-Allow-Origin",
-		"Access-Control-Allow-Methods",
-		"Access-Control-Allow-Headers",
-		"Access-Control-Request-Method",
-	} {
-		if !strings.Contains(serverSource, want) {
-			t.Errorf("generated MCP host missing %q", want)
-		}
-	}
-	if strings.Contains(serverSource, "tempo") {
-		t.Error("the initial Grafana MCP catalog must not enable Tempo")
+	if !exists(t, root, "tests/toolserver_smoke.rs") {
+		t.Error("enabling toolserver should still generate the application's MCP smoke test")
 	}
 }
