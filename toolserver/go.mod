@@ -1,4 +1,4 @@
-module devo-toolserver
+module github.com/Compustretch/toolserver
 
 go 1.26.0
 
