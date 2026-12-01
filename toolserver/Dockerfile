@@ -6,7 +6,8 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . ./
-RUN go test ./... \
+RUN mkdir -p /out \
+    && go test ./... \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/toolserver .
 
 FROM grafana/mcp-grafana:${GRAFANA_MCP_VERSION}
