@@ -46,7 +46,17 @@ The initial catalog includes:
 
 Each module has its own configuration and provisioning requirements. Developers select the services their applications need, and Devo assembles those selections into the generated environment.
 
-The MCP toolserver runs one Streamable HTTP endpoint and one shared tool catalog in a single container. Native tools execute in the toolserver process; the first is `day.get`, which requires the caller's IANA timezone and never assumes the container's clock or timezone. The Grafana MCP server runs as a stdio upstream process in the same container, and its tools appear under the `grafana.` namespace. The same provider interface can host additional MCP gateways later without adding a container or public endpoint per provider.
+The MCP toolserver is an independent Go module under `toolserver/`, with its own dependencies, tests, and Dockerfile. It has no imports from Devo and can be built or run without the Devo CLI. It hosts one Streamable HTTP endpoint and one shared tool catalog in a single container. Native tools execute in-process; the first is `day.get`, which requires the caller's IANA timezone. The bundled Grafana MCP provider runs as a stdio upstream process in the same container, and its tools appear under the `grafana.` namespace.
+
+Build the standalone image before enabling the service in a project:
+
+```sh
+cd toolserver
+go test ./...
+docker build -t toolserver:local .
+```
+
+Devo only configures and starts the prebuilt `toolserver:local` image. It no longer embeds the server implementation in its service registry or copies server source into generated applications. The local image is deliberately not pulled from a registry; build it once on the Docker host before running `devo dev` for a project that enables `toolserver`.
 
 Enabling `toolserver` does not install or start Grafana, PostgreSQL, ClickHouse, Redis, or Loki, and it declares no Compose dependencies on them. Native tools and the catalog remain available when those services are absent. Grafana tool calls require a reachable Grafana instance and any datasource they use; an unavailable upstream produces a tool execution error. The default Grafana target inside the Compose network is `http://grafana:3000`; override it with `toolserver.grafana_url` in `devo.yaml`. Supply either `GRAFANA_SERVICE_ACCOUNT_TOKEN` or `GRAFANA_USERNAME` and `GRAFANA_PASSWORD` through the environment or the project's ignored `.env` file. The bundled Grafana catalog excludes Tempo and runs with writes disabled. SQL datasource discovery and schema inspection are enabled, while raw SQL execution remains disabled.
 
