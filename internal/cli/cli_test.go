@@ -421,16 +421,11 @@ func TestAddToolserverWithPositionalProjectDirectory(t *testing.T) {
 	if !strings.Contains(string(endpoint), "TOOLSERVER_URL=http://127.0.0.1:8000/mcp") {
 		t.Errorf(".env does not contain the local MCP endpoint:\n%s", endpoint)
 	}
-	for _, path := range []string{
-		"platform/toolserver/Dockerfile",
-		"platform/toolserver/go.mod",
-		"platform/toolserver/main.go",
-		"platform/toolserver/main_test.go",
-		"tests/toolserver_smoke.rs",
-	} {
-		if _, err := os.Stat(filepath.Join(root, path)); err != nil {
-			t.Errorf("generated toolserver file %s is missing: %v", path, err)
-		}
+	if _, err := os.Stat(filepath.Join(root, "platform/toolserver")); err == nil {
+		t.Error("Devo must not copy the toolserver implementation into the application")
+	}
+	if _, err := os.Stat(filepath.Join(root, "tests/toolserver_smoke.rs")); err != nil {
+		t.Errorf("generated toolserver smoke test is missing: %v", err)
 	}
 }
 
