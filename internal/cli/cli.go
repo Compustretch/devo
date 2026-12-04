@@ -469,7 +469,19 @@ func compose(args []string, command ...string) error {
 	if command[0] == "up" {
 		warnIfUnshared(dir)
 	}
-	cmdArgs := append(append([]string{}, base[1:]...), "-f", filepath.Join(dir, "compose.yaml"))
+	cmdArgs := append([]string{}, base[1:]...)
+	// Compose reads .env by default. Devo also keeps credentials in the
+	// owner-only .auth file, so pass both for explicit service interpolation.
+	for _, name := range []string{".env", ".auth"} {
+		path := filepath.Join(dir, name)
+		info, statErr := os.Stat(path)
+		if statErr == nil && !info.IsDir() {
+			cmdArgs = append(cmdArgs, "--env-file", name)
+		} else if statErr != nil && !os.IsNotExist(statErr) {
+			return fmt.Errorf("inspect Compose environment file %s: %w", path, statErr)
+		}
+	}
+	cmdArgs = append(cmdArgs, "-f", filepath.Join(dir, "compose.yaml"))
 	cmdArgs = append(cmdArgs, command...)
 	cmd := exec.Command(base[0], cmdArgs...)
 	cmd.Dir = dir

@@ -325,10 +325,13 @@ func requestSecurity(next http.Handler) http.Handler {
 func run(ctx context.Context) error {
 	mcpServer := mcp.NewServer(
 		&mcp.Implementation{Name: serverName, Version: serverVersion},
-		&mcp.ServerOptions{Instructions: "Native tools are registered directly. Tools prefixed with grafana. are forwarded to the bundled Grafana MCP provider."},
+		&mcp.ServerOptions{Instructions: "Native tools are registered directly. Tools prefixed with grafana. are forwarded to the bundled Grafana MCP provider. GitHub tools use the configured GitHub token and repository."},
 	)
 	catalog := newToolCatalog()
 	if err := registerDayTool(mcpServer, catalog); err != nil {
+		return err
+	}
+	if err := registerGitHubTools(mcpServer, catalog); err != nil {
 		return err
 	}
 

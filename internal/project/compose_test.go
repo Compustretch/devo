@@ -311,11 +311,11 @@ func TestToolserverUsesStandaloneImageWithoutGeneratingRuntimeSource(t *testing.
 	if !ok {
 		t.Fatalf("compose has no toolserver service: %v", services)
 	}
-	if toolserver["image"] != "toolserver:local" {
-		t.Errorf("toolserver image = %v, want toolserver:local", toolserver["image"])
+	if toolserver["image"] != "ghcr.io/compustretch/toolserver:0.1.0" {
+		t.Errorf("toolserver image = %v, want ghcr.io/compustretch/toolserver:0.1.0", toolserver["image"])
 	}
-	if toolserver["pull_policy"] != "never" {
-		t.Errorf("toolserver pull_policy = %v, want never for the locally built image", toolserver["pull_policy"])
+	if _, ok := toolserver["pull_policy"]; ok {
+		t.Errorf("toolserver pull_policy must not be set; the image is pulled from the registry")
 	}
 	if _, exists := toolserver["build"]; exists {
 		t.Errorf("Devo must not build the toolserver from generated application files: %v", toolserver["build"])
@@ -328,6 +328,12 @@ func TestToolserverUsesStandaloneImageWithoutGeneratingRuntimeSource(t *testing.
 	for name, want := range map[string]string{
 		"TOOLSERVER_ALLOWED_HOSTS":   "${TOOLSERVER_ALLOWED_HOSTS:-}",
 		"TOOLSERVER_ALLOWED_ORIGINS": "${TOOLSERVER_ALLOWED_ORIGINS:-}",
+		"GITHUB_TOKEN":               "${GITHUB_TOKEN:-}",
+		"GH_TOKEN":                   "${GH_TOKEN:-}",
+		"GH_REPO":                    "${GH_REPO:-}",
+		"GH_OWNER":                   "${GH_OWNER:-}",
+		"REPO_NAME":                  "${REPO_NAME:-}",
+		"REPO_OWNER":                 "${REPO_OWNER:-}",
 	} {
 		if got := environment[name]; got != want {
 			t.Errorf("toolserver environment[%q] = %v, want %q", name, got, want)

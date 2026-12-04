@@ -987,7 +987,6 @@ toolserver:
     grafana_url: http://grafana:3000
   compose:
     image: ghcr.io/compustretch/toolserver:0.1.0
-    pull_policy: never
     ports: ["127.0.0.1:8000:8000"]
     environment:
       TOOLSERVER_ADDR: "0.0.0.0:8000"
@@ -997,6 +996,12 @@ toolserver:
       GRAFANA_SERVICE_ACCOUNT_TOKEN: "${GRAFANA_SERVICE_ACCOUNT_TOKEN:-}"
       TOOLSERVER_ALLOWED_HOSTS: "${TOOLSERVER_ALLOWED_HOSTS:-}"
       TOOLSERVER_ALLOWED_ORIGINS: "${TOOLSERVER_ALLOWED_ORIGINS:-}"
+      GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+      GH_TOKEN: "${GH_TOKEN:-}"
+      GH_REPO: "${GH_REPO:-}"
+      GH_OWNER: "${GH_OWNER:-}"
+      REPO_NAME: "${REPO_NAME:-}"
+      REPO_OWNER: "${REPO_OWNER:-}"
   smoke:
     rust:
       tests/toolserver_smoke.rs: |
@@ -1075,6 +1080,9 @@ toolserver:
                 .unwrap_or_else(|error| panic!("tools/list failed: {error}"));
             assert!(response.contains("day.get"), "catalog omitted native day.get: {response}");
             assert!(response.contains("grafana."), "catalog omitted tools from the bundled Grafana MCP provider: {response}");
+            for expected in ["github.create_issue", "github.search_issues", "github.comment_issue", "github.closes_issue"] {
+                assert!(response.contains(expected), "catalog omitted GitHub tool {expected}: {response}");
+            }
 
             let call_day = r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"day.get","arguments":{"timezone":"America/New_York"}}}"#;
             let response = request("POST", "/mcp", call_day)
