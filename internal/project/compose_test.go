@@ -328,6 +328,12 @@ func TestToolserverUsesStandaloneImageWithoutGeneratingRuntimeSource(t *testing.
 	for name, want := range map[string]string{
 		"TOOLSERVER_ALLOWED_HOSTS":   "${TOOLSERVER_ALLOWED_HOSTS:-}",
 		"TOOLSERVER_ALLOWED_ORIGINS": "${TOOLSERVER_ALLOWED_ORIGINS:-}",
+		"GITHUB_TOKEN":               "${GITHUB_TOKEN:-}",
+		"GH_TOKEN":                   "${GH_TOKEN:-}",
+		"GH_REPO":                    "${GH_REPO:-}",
+		"GH_OWNER":                   "${GH_OWNER:-}",
+		"REPO_NAME":                  "${REPO_NAME:-}",
+		"REPO_OWNER":                 "${REPO_OWNER:-}",
 	} {
 		if got := environment[name]; got != want {
 			t.Errorf("toolserver environment[%q] = %v, want %q", name, got, want)
