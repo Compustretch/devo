@@ -5,7 +5,14 @@ run in-process; upstream MCP providers run as child processes over stdio and
 are published through the same catalog.
 
 The initial build bundles the Grafana MCP provider and registers the native
-`day.get` tool. Grafana tools are published with the `grafana.` prefix.
+`day.get` tool. Grafana tools are published with the `grafana.` prefix. The
+server also provides native GitHub issue tools: `github.create_issue`,
+`github.search_issues`, `github.comment_issue`, and `github.closes_issue`.
+GitHub tools use `GITHUB_TOKEN` (or `GH_TOKEN`) and a target supplied by
+`GH_REPO` (either `owner/repo` or a repository name with `GH_OWNER` /
+`REPO_OWNER` configured). When the owner is omitted, the authenticated GitHub
+user is resolved through the API.
+
 The server remains useful when Grafana is unavailable: native tools and MCP
 catalog discovery still work.
 
