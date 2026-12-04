@@ -15,18 +15,26 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	_ "time/tzdata"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const (
-	serverName         = "toolserver"
-	serverVersion      = "0.1.0"
-	defaultListen      = "0.0.0.0:8000"
-	defaultGrafanaBin  = "/app/mcp-grafana"
-	grafanaPrefix      = "grafana."
-	grafanaTools       = "search,datasource,incident,prometheus,loki,alerting,dashboard,folder,oncall,asserts,pyroscope,navigation,annotations,rendering,snapshot,plugin,api,config,provisioning,docs,user,sql"
+	serverName        = "toolserver"
+	serverVersion     = "0.1.0"
+	defaultListen     = "0.0.0.0:8000"
+	defaultGrafanaBin = "/app/mcp-grafana"
+	grafanaPrefix     = "grafana."
+	grafanaTools      = "search,datasource,incident,prometheus,loki,alerting,dashboard,folder,oncall,asserts,pyroscope,navigation,annotations,rendering,snapshot,plugin,api,config,provisioning,docs,user,sql"
 )
+
+var allowedCORSHeaders = map[string]struct{}{
+	"content-type":         {},
+	"authorization":        {},
+	"mcp-protocol-version": {},
+	"x-client-id":          {},
+}
 
 type DayInput struct {
 	Timezone string `json:"timezone" jsonschema:"IANA timezone of the calling client, for example America/New_York"`
@@ -38,12 +46,12 @@ type DaySummary struct {
 }
 
 type DayOutput struct {
-	Date      string `json:"date"`
-	Weekday   string `json:"weekday"`
-	Timezone  string `json:"timezone"`
+	Date      string     `json:"date"`
+	Weekday   string     `json:"weekday"`
+	Timezone  string     `json:"timezone"`
 	Tomorrow  DaySummary `json:"tomorrow"`
 	Yesterday DaySummary `json:"yesterday"`
-	Text      string `json:"text"`
+	Text      string     `json:"text"`
 }
 
 // dayAt interprets now in the caller's timezone, then performs date arithmetic
@@ -206,7 +214,6 @@ func connectGrafana(ctx context.Context) (*mcp.ClientSession, error) {
 	return session, nil
 }
 
-
 func allowlisted(value, configured, defaults string) bool {
 	// Configuration adds explicit names without removing the safe loopback
 	// defaults required by the container's own health check.
@@ -249,6 +256,22 @@ func allowedCORSMethod(method string) bool {
 	}
 }
 
+func allowedRequestedHeaders(raw string) bool {
+	if strings.TrimSpace(raw) == "" {
+		return true
+	}
+	for _, part := range strings.Split(raw, ",") {
+		h := strings.ToLower(strings.TrimSpace(part))
+		if h == "" {
+			continue
+		}
+		if _, ok := allowedCORSHeaders[h]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // requestSecurity validates Host and Origin before serving requests. For an
 // allowlisted browser Origin it also implements the MCP Streamable HTTP CORS
 // contract. CORS never relaxes either allowlist.
@@ -278,14 +301,15 @@ func requestSecurity(next http.Handler) http.Handler {
 				return
 			}
 
-			// The Origin allowlist defines which browser clients are trusted. Reflect
-			// their requested header names so MCP clients can use application-specific
-			// headers without weakening access for other origins.
 			requestedHeaders := r.Header.Get("Access-Control-Request-Headers")
+			if !allowedRequestedHeaders(requestedHeaders) {
+				http.Error(w, "forbidden: header not allowed by CORS policy", http.StatusForbidden)
+				return
+			}
 
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE")
 			if requestedHeaders != "" {
-				w.Header().Set("Access-Control-Allow-Headers", requestedHeaders)
+				w.Header().Set("Access-Control-Allow-Headers", "content-type, authorization, mcp-protocol-version, x-client-id")
 			}
 			addVaryToken(w.Header(), "Access-Control-Request-Method")
 			addVaryToken(w.Header(), "Access-Control-Request-Headers")
@@ -353,9 +377,10 @@ func run(ctx context.Context) error {
 	})
 
 	httpServer := &http.Server{
-		Addr: address, Handler: requestSecurity(mux),
+		Addr:              address,
+		Handler:           requestSecurity(mux),
 		ReadHeaderTimeout: 5 * time.Second,
-		IdleTimeout: 60 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 	serverErrors := make(chan error, 1)
 	go func() {
