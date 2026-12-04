@@ -314,8 +314,8 @@ func TestToolserverUsesStandaloneImageWithoutGeneratingRuntimeSource(t *testing.
 	if toolserver["image"] != "ghcr.io/compustretch/toolserver:0.1.0" {
 		t.Errorf("toolserver image = %v, want ghcr.io/compustretch/toolserver:0.1.0", toolserver["image"])
 	}
-	if toolserver["pull_policy"] != "never" {
-		t.Errorf("toolserver pull_policy = %v, want never for the locally built image", toolserver["pull_policy"])
+	if _, ok := toolserver["pull_policy"]; ok {
+		t.Errorf("toolserver pull_policy must not be set; the image is pulled from the registry")
 	}
 	if _, exists := toolserver["build"]; exists {
 		t.Errorf("Devo must not build the toolserver from generated application files: %v", toolserver["build"])
