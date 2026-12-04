@@ -115,9 +115,14 @@ func TestGitHubClientResolvesRepositoryOwnerFromAuthenticatedUser(t *testing.T) 
 	}
 }
 
-func TestGitHubSearchRejectsRepositoryWideningQualifiers(t *testing.T) {
+func TestGitHubSearchIssuesRejectsScopeQualifiers(t *testing.T) {
+	var requests int
+	var gotQuery string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Errorf("search request must be rejected before reaching GitHub: %s %s", r.Method, r.URL.String())
+		requests++
+		gotQuery = r.URL.Query().Get("q")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"total_count":0,"items":[]}`))
 	}))
 	defer server.Close()
 
@@ -130,21 +135,26 @@ func TestGitHubSearchRejectsRepositoryWideningQualifiers(t *testing.T) {
 	}
 
 	for _, query := range []string{
-		"repo:other/project",
+		"repo:other/private",
+		"login REPO:other/private",
 		"-repo:octo/project",
 		"org:other",
 		"user:other",
-		"RePo:other/project",
+		"RePo:other/private",
 	} {
-		t.Run(query, func(t *testing.T) {
-			_, err := client.searchIssues(context.Background(), githubSearchIssuesInput{Query: query})
-			if err == nil {
-				t.Fatalf("search query %q should be rejected", query)
-			}
-			if !strings.Contains(err.Error(), "search is limited to the configured repository") {
-				t.Errorf("unexpected error for query %q: %v", query, err)
-			}
-		})
+		if _, err := client.searchIssues(context.Background(), githubSearchIssuesInput{Query: query}); err == nil {
+			t.Errorf("query %q should be rejected", query)
+		}
+	}
+	if requests != 0 {
+		t.Fatalf("rejected queries made %d GitHub requests, want 0", requests)
+	}
+
+	if _, err := client.searchIssues(context.Background(), githubSearchIssuesInput{Query: "login bug"}); err != nil {
+		t.Fatalf("plain query rejected: %v", err)
+	}
+	if requests != 1 || !strings.Contains(gotQuery, "repo:octo/project") || !strings.Contains(gotQuery, "login bug") {
+		t.Fatalf("plain query sent %d requests with q = %q", requests, gotQuery)
 	}
 }
 
