@@ -155,7 +155,15 @@ func (c *githubClient) searchIssues(ctx context.Context, input githubSearchIssue
 		return githubSearchIssuesOutput{}, fmt.Errorf("invalid issue state %q; use open, closed, or all", state)
 	}
 	parts := []string{"is:issue", "repo:"+c.owner+"/"+c.repo}
-	if query := strings.TrimSpace(input.Query); query != "" { parts = append(parts, query) }
+	if query := strings.TrimSpace(input.Query); query != "" {
+		lower := strings.ToLower(query)
+		for _, q := range []string{"repo:", "org:", "user:"} {
+			if strings.Contains(lower, q) {
+				return githubSearchIssuesOutput{}, fmt.Errorf("query may not contain %q; search is limited to the configured repository", q)
+			}
+		}
+		parts = append(parts, query)
+	}
 	if state != "all" { parts = append(parts, "is:"+state) }
 	params := url.Values{}
 	params.Set("q", strings.Join(parts, " "))
