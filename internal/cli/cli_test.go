@@ -81,6 +81,12 @@ func createDevProject(t *testing.T) string {
 func TestDevWaitsForComposeReadiness(t *testing.T) {
 	logPath := installFakeDocker(t, "0")
 	root := createDevProject(t)
+	if err := os.WriteFile(filepath.Join(root, ".env"), []byte("GH_REPO=coffee\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".auth"), []byte("GITHUB_TOKEN=test-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if status := Run([]string{"dev", "--dir", root}); status != 0 {
 		t.Fatalf("dev returned %d, want success", status)
 	}
@@ -90,6 +96,9 @@ func TestDevWaitsForComposeReadiness(t *testing.T) {
 	}
 	if !strings.Contains(string(args), "up --build --detach --wait") {
 		t.Errorf("devo dev must wait for services to become healthy; docker args were %q", args)
+	}
+	if !strings.Contains(string(args), "--env-file .env --env-file .auth") {
+		t.Errorf("devo dev must pass .env and .auth to Compose in that order; docker args were %q", args)
 	}
 }
 
