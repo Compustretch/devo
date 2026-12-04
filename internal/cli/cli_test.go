@@ -178,7 +178,7 @@ func TestAddAlreadyEnabledWarnsAndMakesNoChanges(t *testing.T) {
 	config := "name: ovenrouter\nlanguage: rust\nservices:\n  clickhouse: true\n"
 	compose := "# generated before this invocation\nservices:\n  clickhouse:\n    image: clickhouse/clickhouse-server:25.3\n"
 	for path, content := range map[string]string{
-		"devo.yaml":   config,
+		"devo.yaml":    config,
 		"compose.yaml": compose,
 	} {
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
@@ -198,7 +198,7 @@ func TestAddAlreadyEnabledWarnsAndMakesNoChanges(t *testing.T) {
 	}
 
 	for path, want := range map[string]string{
-		"devo.yaml":   config,
+		"devo.yaml":    config,
 		"compose.yaml": compose,
 	} {
 		got, err := os.ReadFile(filepath.Join(root, path))
@@ -392,7 +392,6 @@ func TestAddClickhouseInCreatedProjectIsUnchanged(t *testing.T) {
 	}
 }
 
-
 func TestAddToolserverWithPositionalProjectDirectory(t *testing.T) {
 	root := chdirTemp(t, "toolserver-app")
 	if status := Run([]string{"init", "rust", "."}); status != 0 {
@@ -424,11 +423,10 @@ func TestAddToolserverWithPositionalProjectDirectory(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "platform/toolserver")); err == nil {
 		t.Error("Devo must not copy the toolserver implementation into the application")
 	}
-	if _, err := os.Stat(filepath.Join(root, "tests/toolserver_smoke.rs")); err != nil {
-		t.Errorf("generated toolserver smoke test is missing: %v", err)
+	if _, err := os.Stat(filepath.Join(root, "tests/toolserver_smoke.rs")); err == nil {
+		t.Error("adopted projects must not receive generated smoke tests")
 	}
 }
-
 
 func TestDirectoryPositionalIsScopedToAdd(t *testing.T) {
 	if _, err := directory([]string{"."}); err == nil {
