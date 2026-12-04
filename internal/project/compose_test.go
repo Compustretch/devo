@@ -311,8 +311,8 @@ func TestToolserverUsesStandaloneImageWithoutGeneratingRuntimeSource(t *testing.
 	if !ok {
 		t.Fatalf("compose has no toolserver service: %v", services)
 	}
-	if toolserver["image"] != "toolserver:local" {
-		t.Errorf("toolserver image = %v, want toolserver:local", toolserver["image"])
+	if toolserver["image"] != "ghcr.io/compustretch/toolserver:0.1.0" {
+		t.Errorf("toolserver image = %v, want ghcr.io/compustretch/toolserver:0.1.0", toolserver["image"])
 	}
 	if toolserver["pull_policy"] != "never" {
 		t.Errorf("toolserver pull_policy = %v, want never for the locally built image", toolserver["pull_policy"])
