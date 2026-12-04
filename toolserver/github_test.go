@@ -115,6 +115,39 @@ func TestGitHubClientResolvesRepositoryOwnerFromAuthenticatedUser(t *testing.T) 
 	}
 }
 
+func TestGitHubSearchRejectsRepositoryWideningQualifiers(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("search request must be rejected before reaching GitHub: %s %s", r.Method, r.URL.String())
+	}))
+	defer server.Close()
+
+	client, err := newGitHubClientFromEnv(map[string]string{
+		"GITHUB_TOKEN": "test-token",
+		"GH_REPO":      "octo/project",
+	}, server.Client(), server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, query := range []string{
+		"repo:other/project",
+		"-repo:octo/project",
+		"org:other",
+		"user:other",
+		"RePo:other/project",
+	} {
+		t.Run(query, func(t *testing.T) {
+			_, err := client.searchIssues(context.Background(), githubSearchIssuesInput{Query: query})
+			if err == nil {
+				t.Fatalf("search query %q should be rejected", query)
+			}
+			if !strings.Contains(err.Error(), "search is limited to the configured repository") {
+				t.Errorf("unexpected error for query %q: %v", query, err)
+			}
+		})
+	}
+}
+
 func TestGitHubClientRejectsMissingCredentialsAndInvalidState(t *testing.T) {
 	if _, err := newGitHubClientFromEnv(map[string]string{"GH_REPO": "octo/project"}, nil, ""); err == nil {
 		t.Fatal("missing token should be rejected")
