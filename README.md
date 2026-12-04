@@ -48,7 +48,9 @@ Each module has its own configuration and provisioning requirements. Developers 
 
 The MCP toolserver is an independent Go module under `toolserver/`, with its own dependencies, tests, and Dockerfile. It has no imports from Devo and can be built or run without the Devo CLI. It hosts one Streamable HTTP endpoint and one shared tool catalog in a single container. Native tools execute in-process: `day.get` uses the calling client's IANA timezone, and the GitHub issue tools expose `github.create_issue`, `github.search_issues`, `github.comment_issue`, and `github.closes_issue`. The bundled Grafana MCP provider runs as a stdio upstream process in the same container, and its tools appear under the `grafana.` namespace.
 
-The toolserver image is published to GHCR and referenced by the built-in service registry. To build and test a local image from a Devo source checkout:
+The toolserver image is published to GHCR and referenced by the built-in service registry. Generated projects use the versioned `ghcr.io/compustretch/toolserver` image; no local image build is required. The toolserver implementation is not copied into generated applications, and Devo does not build it as part of an application's Compose stack.
+
+For toolserver development only, build and test a local image from a Devo source checkout:
 
 ```sh
 cd toolserver
@@ -56,7 +58,7 @@ go test ./...
 docker build -t toolserver:local .
 ```
 
-Generated projects use the versioned `ghcr.io/compustretch/toolserver` image. The toolserver implementation is not copied into generated applications and Devo does not build it as part of an application's Compose stack. For a local source build, tag the image `toolserver:local` and override the image in a project-level `devo.services.yaml` registry.
+This creates the local `toolserver:local` tag for source-level testing. It does not replace the GHCR image used by generated projects. To run a locally built image from a project, override the image in that project's `devo.services.yaml` registry.
 
 Enabling `toolserver` does not install or start Grafana, PostgreSQL, ClickHouse, Redis, or Loki, and it declares no Compose dependencies on them. Native tools and the catalog remain available when those services are absent. Grafana tool calls require a reachable Grafana instance and any datasource they use; an unavailable upstream produces a tool execution error. The default Grafana target inside the Compose network is `http://grafana:3000`; override it with `toolserver.grafana_url` in `devo.yaml`. Supply either `GRAFANA_SERVICE_ACCOUNT_TOKEN` or `GRAFANA_USERNAME` and `GRAFANA_PASSWORD` through the environment or the project's ignored `.env` file. The bundled Grafana catalog excludes Tempo and runs with writes disabled. SQL datasource discovery and schema inspection are enabled, while raw SQL execution remains disabled.
 
