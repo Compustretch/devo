@@ -986,7 +986,7 @@ toolserver:
   params:
     grafana_url: http://grafana:3000
   compose:
-    image: toolserver:local
+    image: ghcr.io/compustretch/toolserver:0.1.0
     pull_policy: never
     ports: ["127.0.0.1:8000:8000"]
     environment:
@@ -1007,21 +1007,21 @@ toolserver:
         //!
         //! Grafana itself need not be running. The Grafana MCP provider is bundled in
         //! the toolserver container; day.get is a native in-process tool.
-        
+
         use std::io::{Read, Write};
         use std::net::TcpStream;
         use std::thread;
         use std::time::Duration;
-        
+
         const ADDR: &str = "127.0.0.1:8000";
         const HOST: &str = "127.0.0.1:8000";
-        
+
         fn request(method: &str, path: &str, body: &str) -> Result<String, String> {
             let mut stream = TcpStream::connect(ADDR)
                 .map_err(|e| format!("could not connect to {ADDR}: {e}"))?;
             stream.set_read_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;
             stream.set_write_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;
-        
+
             let mut headers = format!("{method} {path} HTTP/1.0\r\nHost: {HOST}\r\nConnection: close\r\n");
             if method == "POST" {
                 headers.push_str(&format!(
@@ -1030,11 +1030,11 @@ toolserver:
                 ));
             }
             headers.push_str("\r\n");
-        
+
             stream.write_all(headers.as_bytes())
                 .and_then(|_| stream.write_all(body.as_bytes()))
                 .map_err(|e| e.to_string())?;
-        
+
             let mut response = Vec::new();
             stream.read_to_end(&mut response).map_err(|e| format!("reading HTTP response: {e}"))?;
             let response = String::from_utf8_lossy(&response);
@@ -1048,7 +1048,7 @@ toolserver:
                 .ok_or_else(|| format!("HTTP response has no header terminator: {response}"))?;
             Ok(response_body.to_string())
         }
-        
+
         fn wait_for_health() -> Result<(), String> {
             let mut last = String::new();
             for _ in 0..30 {
@@ -1060,22 +1060,22 @@ toolserver:
             }
             Err(format!("toolserver did not become healthy after 30s: {last}\nIs the stack up? Run devo dev."))
         }
-        
+
         #[test]
         fn toolserver_exposes_native_and_grafana_tools_over_mcp() {
             wait_for_health().unwrap_or_else(|error| panic!("{error}"));
-        
+
             let initialize = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"devo-smoke","version":"0.1.0"}}}"#;
             let response = request("POST", "/mcp", initialize)
                 .unwrap_or_else(|error| panic!("MCP initialize failed: {error}"));
             assert!(response.contains("2025-11-25"), "initialize did not negotiate MCP protocol version: {response}");
-        
+
             let list_tools = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}"#;
             let response = request("POST", "/mcp", list_tools)
                 .unwrap_or_else(|error| panic!("tools/list failed: {error}"));
             assert!(response.contains("day.get"), "catalog omitted native day.get: {response}");
             assert!(response.contains("grafana."), "catalog omitted tools from the bundled Grafana MCP provider: {response}");
-        
+
             let call_day = r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"day.get","arguments":{"timezone":"America/New_York"}}}"#;
             let response = request("POST", "/mcp", call_day)
                 .unwrap_or_else(|error| panic!("day.get failed: {error}"));
