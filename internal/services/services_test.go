@@ -14,3 +14,21 @@ func TestEveryServiceHasSmokeTests(t *testing.T) {
 		}
 	}
 }
+
+
+// The generated toolserver image tag comes from the shared makeconfig so the
+// CLI registry, local build, and CI publish workflow cannot drift independently.
+func TestToolserverImageUsesConfiguredVersion(t *testing.T) {
+	resolved, err := ResolveFor(map[string]bool{"toolserver": true}, nil, "test", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resolved) != 1 {
+		t.Fatalf("resolved %d services, want 1", len(resolved))
+	}
+	image, _ := resolved[0].Compose["image"].(string)
+	want := "ghcr.io/compustretch/toolserver:" + configuredValue("TOOLSERVER_VERSION")
+	if image != want {
+		t.Fatalf("toolserver image = %q, want %q", image, want)
+	}
+}
