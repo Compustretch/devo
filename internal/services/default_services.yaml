@@ -1120,7 +1120,7 @@ toolserver:
                 !response.contains(r#""isError":true"#),
                 "github.get_repo_info returned an MCP tool error; MCP response: {response}"
             );
-            for expected in ["owner", "repo", "full_name"] {
+            for expected in ["owner", "repo", "fullName"] {
                 assert!(response.contains(expected), "github.get_repo_info response omitted {expected:?}");
             }
 
