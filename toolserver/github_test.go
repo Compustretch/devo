@@ -9,6 +9,21 @@ import (
 	"testing"
 )
 
+func TestGitHubGetRepoInfoReturnsConfiguredRepository(t *testing.T) {
+	client, err := newGitHubClientFromEnv(map[string]string{
+		"GITHUB_TOKEN": "test-token",
+		"GH_REPO": "octo/project",
+	}, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := client.getRepoInfo()
+	want := githubRepoInfoOutput{Owner: "octo", Repo: "project", FullName: "octo/project"}
+	if got != want {
+		t.Fatalf("getRepoInfo() = %+v, want %+v", got, want)
+	}
+}
+
 func TestGitHubToolsUseConfiguredRepositoryAndPreserveOutputShapes(t *testing.T) {
 	var searchQuery string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
