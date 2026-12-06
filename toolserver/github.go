@@ -25,6 +25,12 @@ type githubClient struct {
 	httpClient *http.Client
 }
 
+type githubRepoInfoOutput struct {
+	Owner string `json:"owner"`
+	Repo string `json:"repo"`
+	FullName string `json:"full_name"`
+}
+
 type githubCreateIssueInput struct {
 	Title string `json:"title" jsonschema:"Brief title for the issue"`
 	Body string `json:"body,omitempty" jsonschema:"Detailed issue description"`
@@ -137,6 +143,14 @@ func (c *githubClient) request(ctx context.Context, method, path string, payload
 	return nil
 }
 
+func (c *githubClient) getRepoInfo() githubRepoInfoOutput {
+	return githubRepoInfoOutput{
+		Owner: c.owner,
+		Repo: c.repo,
+		FullName: c.owner + "/" + c.repo,
+	}
+}
+
 func (c *githubClient) createIssue(ctx context.Context, input githubCreateIssueInput) (githubCreateIssueOutput, error) {
 	if strings.TrimSpace(input.Title) == "" { return githubCreateIssueOutput{}, errors.New("title parameter is required") }
 	labels := input.Labels
@@ -208,9 +222,17 @@ func (c *githubClient) closeIssue(ctx context.Context, input githubCloseIssueInp
 }
 
 func registerGitHubTools(server *mcp.Server, catalog *toolCatalog) error {
-	for _, name := range []string{"github.create_issue", "github.search_issues", "github.comment_issue", "github.closes_issue"} {
+	for _, name := range []string{"github.get_repo_info", "github.create_issue", "github.search_issues", "github.comment_issue", "github.closes_issue"} {
 		if err := catalog.reserve(name, "GitHub tools"); err != nil { return err }
 	}
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "github.get_repo_info",
+		Description: "Get the owner and repository name configured for GitHub operations.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, githubRepoInfoOutput, error) {
+		client, err := newGitHubClient()
+		if err != nil { return nil, githubRepoInfoOutput{}, err }
+		return nil, client.getRepoInfo(), nil
+	})
 	mcp.AddTool(server, &mcp.Tool{
 		Name:"github.create_issue",
 		Description:"Create a new project issue in the configured GitHub repository. This is for project work, not for creating a help-desk ticket. REQUIRED: title. OPTIONAL: body (description), labels (tags for the issue).",
