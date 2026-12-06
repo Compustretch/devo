@@ -11,7 +11,7 @@ TOOLSERVER_IMAGE ?= ghcr.io/compustretch/toolserver:$(TOOLSERVER_VERSION)
 build:
 	mkdir -p bin
 	go build -ldflags "$(LDFLAGS)" -o bin/devo ./cmd/devo
-	docker build -t $(TOOLSERVER_IMAGE) -f toolserver/Dockerfile toolserver
+	docker build --build-arg TOOLSERVER_VERSION=$(TOOLSERVER_VERSION) -t $(TOOLSERVER_IMAGE) -f toolserver/Dockerfile toolserver
 
 # Publish the image after authenticating with: docker login ghcr.io
 publish-toolserver:
