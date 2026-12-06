@@ -1117,7 +1117,7 @@ toolserver:
             let response = request("POST", "/mcp", call_repo_info)
                 .unwrap_or_else(|error| panic!("github.get_repo_info failed: {error}"));
             assert!(
-                !response.contains(r#"\"isError\":true"#),
+                !response.contains(r#""isError":true"#),
                 "github.get_repo_info returned an MCP tool error; MCP response: {response}"
             );
             for expected in ["owner", "repo", "full_name"] {
