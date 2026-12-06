@@ -983,6 +983,7 @@ toolserver:
   description: Standalone MCP tool server with native tools and upstream providers
   env:
     TOOLSERVER_URL: http://127.0.0.1:8000/mcp
+    GH_REPO: your-github-owner/your-repo
   params:
     grafana_url: http://grafana:3000
   compose:
