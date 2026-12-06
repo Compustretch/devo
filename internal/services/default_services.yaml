@@ -1094,11 +1094,11 @@ toolserver:
             let response = request("POST", "/mcp", call_github_search)
                 .unwrap_or_else(|error| panic!("github.search_issues failed: {error}"));
             assert!(
-                !response.contains("\\"isError\\":true"),
+                !response.contains(r#""isError":true"#),
                 "github.search_issues returned a tool error; check GITHUB_TOKEN and GH_REPO in .auth/.env: {response}"
             );
             assert!(
-                response.contains("\\"total\\":") && response.contains("\\"issues\\":"),
+                response.contains(r#""total":"#) && response.contains(r#""issues":"#),
                 "github.search_issues response omitted the expected total/issues fields: {response}"
             );
 
