@@ -28,7 +28,7 @@ type githubClient struct {
 type githubRepoInfoOutput struct {
 	Owner string `json:"owner"`
 	Repo string `json:"repo"`
-	FullName string `json:"full_name"`
+	FullName string `json:"fullName"`
 }
 
 type githubCreateIssueInput struct {
@@ -143,12 +143,58 @@ func (c *githubClient) request(ctx context.Context, method, path string, payload
 	return nil
 }
 
-func (c *githubClient) getRepoInfo() githubRepoInfoOutput {
-	return githubRepoInfoOutput{
-		Owner: c.owner,
-		Repo: c.repo,
-		FullName: c.owner + "/" + c.repo,
+func githubRepoInfoFromEnv(env map[string]string, httpClient *http.Client, baseURL string) (githubRepoInfoOutput, error) {
+	repository := strings.TrimSpace(env["GH_REPO"])
+	if repository == "" {
+		repository = strings.TrimSpace(env["REPO_NAME"])
 	}
+	if repository == "" {
+		return githubRepoInfoOutput{}, errors.New("GitHub repository is not configured; set GH_REPO")
+	}
+
+	parts := strings.Split(strings.Trim(repository, "/"), "/")
+	if len(parts) == 0 || len(parts) > 2 || parts[0] == "" {
+		return githubRepoInfoOutput{}, fmt.Errorf("invalid GitHub repository %q; use repo or owner/repo", repository)
+	}
+
+	owner := strings.TrimSpace(env["GH_OWNER"])
+	if owner == "" {
+		owner = strings.TrimSpace(env["REPO_OWNER"])
+	}
+	repo := repository
+	if len(parts) == 2 {
+		owner, repo = parts[0], parts[1]
+	}
+	if repo == "" {
+		return githubRepoInfoOutput{}, fmt.Errorf("invalid GitHub repository %q", repository)
+	}
+
+	if owner == "" {
+		token := strings.TrimSpace(env["GITHUB_TOKEN"])
+		if token == "" {
+			token = strings.TrimSpace(env["GH_TOKEN"])
+		}
+		if token == "" {
+			return githubRepoInfoOutput{}, errors.New("GitHub owner is not configured; set GH_OWNER or REPO_OWNER")
+		}
+		if httpClient == nil {
+			httpClient = &http.Client{Timeout: 20 * time.Second}
+		}
+		if strings.TrimSpace(baseURL) == "" {
+			baseURL = "https://api.github.com"
+		}
+		client := &githubClient{token: token, httpClient: httpClient, baseURL: strings.TrimRight(baseURL, "/")}
+		var user struct { Login string `json:"login"` }
+		if err := client.request(context.Background(), http.MethodGet, "/user", nil, &user); err != nil {
+			return githubRepoInfoOutput{}, fmt.Errorf("resolve GitHub account for repository %q: %w", repo, err)
+		}
+		owner = strings.TrimSpace(user.Login)
+		if owner == "" {
+			return githubRepoInfoOutput{}, errors.New("GitHub /user response did not include a login; set GH_OWNER or REPO_OWNER")
+		}
+	}
+
+	return githubRepoInfoOutput{Owner: owner, Repo: repo, FullName: owner + "/" + repo}, nil
 }
 
 func (c *githubClient) createIssue(ctx context.Context, input githubCreateIssueInput) (githubCreateIssueOutput, error) {
@@ -229,9 +275,13 @@ func registerGitHubTools(server *mcp.Server, catalog *toolCatalog) error {
 		Name: "github.get_repo_info",
 		Description: "Get the owner and repository name configured for GitHub operations.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, githubRepoInfoOutput, error) {
-		client, err := newGitHubClient()
-		if err != nil { return nil, githubRepoInfoOutput{}, err }
-		return nil, client.getRepoInfo(), nil
+		env := map[string]string{
+			"GITHUB_TOKEN": os.Getenv("GITHUB_TOKEN"), "GH_TOKEN": os.Getenv("GH_TOKEN"),
+			"GH_REPO": os.Getenv("GH_REPO"), "GH_OWNER": os.Getenv("GH_OWNER"),
+			"REPO_NAME": os.Getenv("REPO_NAME"), "REPO_OWNER": os.Getenv("REPO_OWNER"),
+		}
+		out, err := githubRepoInfoFromEnv(env, nil, "")
+		return nil, out, err
 	})
 	mcp.AddTool(server, &mcp.Tool{
 		Name:"github.create_issue",
