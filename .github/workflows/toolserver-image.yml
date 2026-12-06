@@ -11,6 +11,7 @@ on:
       - main
     paths:
       - "toolserver/**"
+      - "internal/services/makeconfig"
       - ".github/workflows/toolserver-image.yml"
 
 permissions:
