@@ -1113,6 +1113,17 @@ toolserver:
             for expected in ["America/New_York", "date", "weekday", "tomorrow", "yesterday"] {
                 assert!(response.contains(expected), "day.get response omitted {expected:?}");
             }
+            let call_repo_info = r#"{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"github.get_repo_info\",\"arguments\":{}}}"#;
+            let response = request("POST", "/mcp", call_repo_info)
+                .unwrap_or_else(|error| panic!("github.get_repo_info failed: {error}"));
+            assert!(
+                !response.contains(r#"\"isError\":true"#),
+                "github.get_repo_info returned an MCP tool error; MCP response: {response}"
+            );
+            for expected in ["owner", "repo", "full_name"] {
+                assert!(response.contains(expected), "github.get_repo_info response omitted {expected:?}");
+            }
+
             let call_github_search = r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"github.search_issues","arguments":{"query":"","state":"all"}}}"#;
             let response = request("POST", "/mcp", call_github_search)
                 .unwrap_or_else(|error| panic!("github.search_issues failed: {error}"));
@@ -1125,5 +1136,5 @@ toolserver:
                 "github.search_issues response omitted the expected total/issues fields"
             );
 
-            println!("ok: MCP exposes {} tools and successfully invokes day.get and github.search_issues", names.len());
+            println!("ok: MCP exposes {} tools and successfully invokes day.get, github.get_repo_info, and github.search_issues", names.len());
         }
