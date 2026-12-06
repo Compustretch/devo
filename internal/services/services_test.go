@@ -26,8 +26,12 @@ func TestToolserverImageUsesConfiguredVersion(t *testing.T) {
 	if len(resolved) != 1 {
 		t.Fatalf("resolved %d services, want 1", len(resolved))
 	}
+	version := configuredValue("TOOLSERVER_VERSION")
+	if version == "" {
+		t.Fatal("TOOLSERVER_VERSION is missing from embedded makeconfig")
+	}
 	image, _ := resolved[0].Compose["image"].(string)
-	want := "ghcr.io/compustretch/toolserver:" + configuredValue("TOOLSERVER_VERSION")
+	want := "ghcr.io/compustretch/toolserver:" + version
 	if image != want {
 		t.Fatalf("toolserver image = %q, want %q", image, want)
 	}
