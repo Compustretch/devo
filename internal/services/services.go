@@ -443,6 +443,18 @@ func subMap(m map[string]any, vars map[string]string) map[string]any {
 	return out
 }
 
+// configuredValue reads a key from the embedded makeconfig file shared by
+// the Makefile and CI workflow.
+func configuredValue(key string) string {
+	for _, line := range strings.Split(string(makeConfig), "\n") {
+		name, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if ok && strings.TrimSpace(name) == key {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
+}
+
 // sub walks a decoded YAML value, replacing {{key}} in every string.
 func sub(v any, vars map[string]string) any {
 	switch t := v.(type) {
