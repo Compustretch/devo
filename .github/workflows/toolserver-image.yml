@@ -4,14 +4,16 @@ on:
   pull_request:
     paths:
       - "toolserver/**"
-      - "internal/services/makeconfig"
+      - "internal/services/**"
+      - "Makefile"
       - ".github/workflows/toolserver-image.yml"
   push:
     branches:
       - main
     paths:
       - "toolserver/**"
-      - "internal/services/makeconfig"
+      - "internal/services/**"
+      - "Makefile"
       - ".github/workflows/toolserver-image.yml"
 
 permissions:
@@ -34,6 +36,14 @@ jobs:
           version="$(sed -n 's/^TOOLSERVER_VERSION=//p' internal/services/makeconfig)"
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Test service registry
+        run: go test ./internal/services
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
