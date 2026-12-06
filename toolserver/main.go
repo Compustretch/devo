@@ -22,12 +22,13 @@ import (
 
 const (
 	serverName        = "toolserver"
-	serverVersion     = "dev"
 	defaultListen     = "0.0.0.0:8000"
 	defaultGrafanaBin = "/app/mcp-grafana"
 	grafanaPrefix     = "grafana."
 	grafanaTools      = "search,datasource,incident,prometheus,loki,alerting,dashboard,folder,oncall,asserts,pyroscope,navigation,annotations,rendering,snapshot,plugin,api,config,provisioning,docs,user,sql"
 )
+
+var serverVersion = "dev"
 
 var allowedCORSHeaders = map[string]struct{}{
 	"content-type":         {},
