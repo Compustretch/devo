@@ -22,7 +22,7 @@ import (
 
 const (
 	serverName        = "toolserver"
-	serverVersion     = "0.1.0"
+	serverVersion     = "dev"
 	defaultListen     = "0.0.0.0:8000"
 	defaultGrafanaBin = "/app/mcp-grafana"
 	grafanaPrefix     = "grafana."
