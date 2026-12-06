@@ -1,9 +1,11 @@
 .PHONY: build test install publish-toolserver
 
+include internal/services/makeconfig
+
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS ?= -X github.com/Compustretch/devo/internal/cli.appVersion=$(VERSION)
 GOTESTSUM_VERSION ?= v1.13.0
-TOOLSERVER_IMAGE ?= ghcr.io/compustretch/toolserver:0.1.0
+TOOLSERVER_IMAGE ?= ghcr.io/compustretch/toolserver:$(TOOLSERVER_VERSION)
 
 # Build the Devo CLI and the standalone toolserver image used by generated projects.
 build:
