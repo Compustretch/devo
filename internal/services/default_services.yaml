@@ -1115,7 +1115,7 @@ toolserver:
                 .unwrap_or_else(|error| panic!("github.search_issues failed: {error}"));
             assert!(
                 !response.contains(r#""isError":true"#),
-                "github.search_issues returned an MCP tool error; check GITHUB_TOKEN and GH_REPO"
+                "github.search_issues returned an MCP tool error; MCP response: {response}"
             );
             assert!(
                 response.contains(r#""total":"#) && response.contains(r#""issues":"#),
