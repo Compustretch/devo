@@ -28,7 +28,7 @@ func TestGitHubGetRepoInfoResolvesOwnerForRepositoryName(t *testing.T) {
 			t.Errorf("unexpected owner lookup request: %s %s", r.Method, r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte("{\\"login\\":\\"octo\\"}"))
+		_, _ = w.Write([]byte(`{"login":"octo"}`))
 	}))
 	defer server.Close()
 
