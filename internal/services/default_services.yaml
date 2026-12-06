@@ -1068,7 +1068,7 @@ toolserver:
 
         fn tool_names(response: &str) -> Vec<&str> {
             response
-                .split("\\\"name\\\":\\\"")
+                .split("\"name\":\"")
                 .skip(1)
                 .filter_map(|part| part.split_once('"').map(|(name, _)| name))
                 .collect()
