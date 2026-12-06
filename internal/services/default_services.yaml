@@ -1090,7 +1090,7 @@ toolserver:
             let response = request("POST", "/mcp", list_tools)
                 .unwrap_or_else(|error| panic!("tools/list failed: {error}"));
             let names = tool_names(&response);
-            let missing: Vec<_> = ["day.get", "github.create_issue", "github.search_issues", "github.comment_issue", "github.closes_issue"]
+            let missing: Vec<_> = ["day.get", "github.get_repo_info", "github.create_issue", "github.search_issues", "github.comment_issue", "github.closes_issue"]
                 .into_iter()
                 .filter(|expected| !names.contains(expected))
                 .collect();
