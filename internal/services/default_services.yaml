@@ -1090,5 +1090,17 @@ toolserver:
             for expected in ["America/New_York", "date", "weekday", "tomorrow", "yesterday"] {
                 assert!(response.contains(expected), "day.get response omitted {expected:?}: {response}");
             }
-            println!("ok: MCP initializes, lists native and Grafana tools, and invokes day.get in the caller timezone");
+            let call_github_search = r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"github.search_issues","arguments":{"query":"","state":"all"}}}"#;
+            let response = request("POST", "/mcp", call_github_search)
+                .unwrap_or_else(|error| panic!("github.search_issues failed: {error}"));
+            assert!(
+                !response.contains("\\"isError\\":true"),
+                "github.search_issues returned a tool error; check GITHUB_TOKEN and GH_REPO in .auth/.env: {response}"
+            );
+            assert!(
+                response.contains("\\"total\\":") && response.contains("\\"issues\\":"),
+                "github.search_issues response omitted the expected total/issues fields: {response}"
+            );
+
+            println!("ok: MCP initializes, lists native/Grafana/GitHub tools, and invokes day.get and github.search_issues");
         }
