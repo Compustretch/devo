@@ -16,6 +16,9 @@ import (
 //go:embed default_services.yaml
 var defaultRegistry []byte
 
+//go:embed makeconfig
+var makeConfig []byte
+
 // Service is one entry in the registry. See default_services.yaml for the schema.
 type Service struct {
 	Name        string            `yaml:"-"`
@@ -337,7 +340,10 @@ func ResolveFor(enabled map[string]bool, settings map[string]map[string]any, pro
 			return nil, err
 		}
 
-		vars := map[string]string{"project_name": projectName}
+		vars := map[string]string{
+			"project_name":       projectName,
+			"toolserver_version": configuredValue("TOOLSERVER_VERSION"),
+		}
 		for k, v := range s.Params {
 			vars[k] = fmt.Sprint(v)
 		}
@@ -435,6 +441,18 @@ func subMap(m map[string]any, vars map[string]string) map[string]any {
 		out[k] = sub(v, vars)
 	}
 	return out
+}
+
+// configuredValue reads a key from the embedded makeconfig file shared by
+// the Makefile and CI workflow.
+func configuredValue(key string) string {
+	for _, line := range strings.Split(string(makeConfig), "\n") {
+		name, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if ok && strings.TrimSpace(name) == key {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
 }
 
 // sub walks a decoded YAML value, replacing {{key}} in every string.

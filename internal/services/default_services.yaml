@@ -983,10 +983,13 @@ toolserver:
   description: Standalone MCP tool server with native tools and upstream providers
   env:
     TOOLSERVER_URL: http://127.0.0.1:8000/mcp
+    GH_REPO: your-github-owner/your-repo
+  auth:
+    GITHUB_TOKEN: your-github-token
   params:
     grafana_url: http://grafana:3000
   compose:
-    image: ghcr.io/compustretch/toolserver:0.1.0
+    image: ghcr.io/compustretch/toolserver:{{toolserver_version}}
     ports: ["127.0.0.1:8000:8000"]
     environment:
       TOOLSERVER_ADDR: "0.0.0.0:8000"
@@ -1066,6 +1069,14 @@ toolserver:
             Err(format!("toolserver did not become healthy after 30s: {last}\nIs the stack up? Run devo dev."))
         }
 
+        fn tool_names(response: &str) -> Vec<&str> {
+            response
+                .split("\"name\":\"")
+                .skip(1)
+                .filter_map(|part| part.split_once('"').map(|(name, _)| name))
+                .collect()
+        }
+
         #[test]
         fn toolserver_exposes_native_and_grafana_tools_over_mcp() {
             wait_for_health().unwrap_or_else(|error| panic!("{error}"));
@@ -1073,22 +1084,57 @@ toolserver:
             let initialize = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"devo-smoke","version":"0.1.0"}}}"#;
             let response = request("POST", "/mcp", initialize)
                 .unwrap_or_else(|error| panic!("MCP initialize failed: {error}"));
-            assert!(response.contains("2025-11-25"), "initialize did not negotiate MCP protocol version: {response}");
+            assert!(response.contains("2025-11-25"), "initialize did not negotiate MCP protocol version");
 
             let list_tools = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}"#;
             let response = request("POST", "/mcp", list_tools)
                 .unwrap_or_else(|error| panic!("tools/list failed: {error}"));
-            assert!(response.contains("day.get"), "catalog omitted native day.get: {response}");
-            assert!(response.contains("grafana."), "catalog omitted tools from the bundled Grafana MCP provider: {response}");
-            for expected in ["github.create_issue", "github.search_issues", "github.comment_issue", "github.closes_issue"] {
-                assert!(response.contains(expected), "catalog omitted GitHub tool {expected}: {response}");
-            }
+            let names = tool_names(&response);
+            let missing: Vec<_> = ["day.get", "github.get_repo_info", "github.create_issue", "github.search_issues", "github.comment_issue", "github.closes_issue"]
+                .into_iter()
+                .filter(|expected| !names.contains(expected))
+                .collect();
+            assert!(
+                missing.is_empty(),
+                "MCP catalog is missing {missing:?}; returned {} tools: {}",
+                names.len(),
+                names.join(", ")
+            );
+            assert!(
+                names.iter().any(|name| name.starts_with("grafana.")),
+                "MCP catalog has no Grafana tools; returned {} tools: {}",
+                names.len(),
+                names.join(", ")
+            );
 
             let call_day = r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"day.get","arguments":{"timezone":"America/New_York"}}}"#;
             let response = request("POST", "/mcp", call_day)
                 .unwrap_or_else(|error| panic!("day.get failed: {error}"));
             for expected in ["America/New_York", "date", "weekday", "tomorrow", "yesterday"] {
-                assert!(response.contains(expected), "day.get response omitted {expected:?}: {response}");
+                assert!(response.contains(expected), "day.get response omitted {expected:?}");
             }
-            println!("ok: MCP initializes, lists native and Grafana tools, and invokes day.get in the caller timezone");
+            let call_repo_info = r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"github.get_repo_info","arguments":{}}}"#;
+            let response = request("POST", "/mcp", call_repo_info)
+                .unwrap_or_else(|error| panic!("github.get_repo_info failed: {error}"));
+            assert!(
+                !response.contains(r#""isError":true"#),
+                "github.get_repo_info returned an MCP tool error; MCP response: {response}"
+            );
+            for expected in ["owner", "repo", "fullName"] {
+                assert!(response.contains(expected), "github.get_repo_info response omitted {expected:?}");
+            }
+
+            let call_github_search = r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"github.search_issues","arguments":{"query":"","state":"all"}}}"#;
+            let response = request("POST", "/mcp", call_github_search)
+                .unwrap_or_else(|error| panic!("github.search_issues failed: {error}"));
+            assert!(
+                !response.contains(r#""isError":true"#),
+                "github.search_issues returned an MCP tool error; MCP response: {response}"
+            );
+            assert!(
+                response.contains(r#""total":"#) && response.contains(r#""issues":"#),
+                "github.search_issues response omitted the expected total/issues fields"
+            );
+
+            println!("ok: MCP exposes {} tools and successfully invokes day.get, github.get_repo_info, and github.search_issues", names.len());
         }

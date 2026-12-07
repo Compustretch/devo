@@ -1,0 +1,75 @@
+name: Build and publish toolserver
+
+on:
+  pull_request:
+    paths:
+      - "toolserver/**"
+      - "internal/services/**"
+      - "Makefile"
+      - ".github/workflows/toolserver-image.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "toolserver/**"
+      - "internal/services/**"
+      - "Makefile"
+      - ".github/workflows/toolserver-image.yml"
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/compustretch/toolserver
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Read toolserver version
+        id: version
+        run: |
+          version="$(sed -n 's/^TOOLSERVER_VERSION=//p' internal/services/makeconfig)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Test service registry
+        run: go test ./internal/services
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish
+        uses: docker/build-push-action@v6
+        with:
+          context: ./toolserver
+          file: ./toolserver/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            TOOLSERVER_VERSION=${{ steps.version.outputs.version }}
+          push: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+          tags: |
+            ${{ env.IMAGE }}:${{ github.event_name == 'push' && steps.version.outputs.version || format('pr-{0}-{1}', github.event.pull_request.number, github.sha) }}
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
