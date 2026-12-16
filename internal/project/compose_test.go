@@ -374,6 +374,6 @@ func TestToolserverUsesStandaloneImageWithoutGeneratingRuntimeSource(t *testing.
 	}
 	wantOrigins := "TOOLSERVER_ALLOWED_ORIGINS=http://localhost:8080,http://127.0.0.1:8080"
 	if !strings.Contains(string(envFile), wantOrigins) {
-		t.Errorf("generated .env is missing the Polyglot local browser origin allowlist %q:\\n%s", wantOrigins, envFile)
+		t.Errorf("generated .env is missing the Polyglot local browser origin allowlist %q:\n%s", wantOrigins, envFile)
 	}
 }
