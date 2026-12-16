@@ -152,8 +152,11 @@ func initProject(args []string) error {
 	}
 
 	template := rest[0]
+	if template == "ts" {
+		template = "typescript"
+	}
 	if !project.ValidTemplate(template) {
-		return fmt.Errorf("unsupported template %q; try `devo init rust <name>`", template)
+		return fmt.Errorf("unsupported template %q; try `devo init rust <name>` or `devo init typescript <name>`", template)
 	}
 
 	if len(rest) < 2 {
@@ -210,7 +213,11 @@ func initProject(args []string) error {
 		return err
 	}
 
-	fmt.Printf("Created %s\n\nNext:\n  cd %s\n  cargo run\n", name, name)
+	next := "cargo run"
+	if template == "typescript" {
+		next = "bun run build"
+	}
+	fmt.Printf("Created %s\n\nNext:\n  cd %s\n  %s\n", name, name, next)
 	return nil
 }
 

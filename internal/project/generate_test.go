@@ -25,3 +25,22 @@ func TestGenerateRustTemplate(t *testing.T) {
 		}
 	}
 }
+func TestGenerateTypeScriptTemplate(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "ex")
+	if err := Generate(Options{
+		Template: "typescript",
+		Name:     "foo",
+		Dir:      root,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{
+		"package.json",
+		"tsconfig.json",
+		"src/index.ts",
+	} {
+		if _, err := os.Stat(filepath.Join(root, path)); err != nil {
+			t.Errorf("expected %s: %v", path, err)
+		}
+	}
+}

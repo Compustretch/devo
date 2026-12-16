@@ -14,7 +14,7 @@ DESCRIPTION
       development environment from the project directory.
 
       The CLI is implemented in Go. Generated applications can use a different
-      language; the currently shipped embedded application template is Rust.
+      language; the shipped embedded application templates are Rust and TypeScript.
       Docker Compose runs the configured infrastructure services. Application
       lifecycle scripts provide a language- and framework-independent hook for
       starting and stopping local application processes.
@@ -64,11 +64,12 @@ COMMAND DETAILS & FLAGS
       Generate a new project directory from an embedded template and write its
       Devo environment configuration.
 
-      Current template:
+      Current templates:
         rust                  Minimal Rust application scaffold.
+        typescript (ts)       Bun/TypeScript application scaffold; "ts" is an alias.
 
       Arguments:
-        <template>            Embedded template name; currently "rust".
+        <template>            Embedded template name: "rust", "typescript", or "ts".
         <name>                New project directory and project name. Use lowercase
                               letters, digits, hyphens, or underscores. A name
                               cannot start with a hyphen.
