@@ -1140,12 +1140,16 @@ toolserver:
         }
     typescript:
       tests/toolserver_smoke.test.ts: |
-        import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-        import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-        import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+        import { describe, expect, test } from "bun:test";
 
         const endpoint = process.env.TOOLSERVER_URL ?? "http://127.0.0.1:8000/mcp";
         const healthURL = new URL("/healthz", endpoint);
+        const protocolVersion = "2025-11-25";
+
+        type JsonRpcMessage = {
+          result?: Record<string, unknown>;
+          error?: { code: number; message: string };
+        };
 
         async function waitForToolserver(): Promise<void> {
           let lastError = "health endpoint did not return a successful response";
@@ -1164,21 +1168,53 @@ toolserver:
           );
         }
 
-        describe("Devo MCP toolserver", () => {
-          const client = new Client({ name: "devo-typescript-smoke", version: "0.1.0" });
-
-          beforeAll(async () => {
-            await waitForToolserver();
-            const transport = new StreamableHTTPClientTransport(new URL(endpoint));
-            await client.connect(transport);
-          }, 35_000);
-
-          afterAll(async () => {
-            await client.close();
+        async function rpc(
+          id: number,
+          method: string,
+          params: Record<string, unknown>,
+        ): Promise<Record<string, unknown>> {
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json, text/event-stream",
+              "Mcp-Protocol-Version": protocolVersion,
+            },
+            body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
           });
+          const body = await response.text();
+          if (!response.ok) {
+            throw new Error(`MCP ${method} returned HTTP ${response.status}: ${body}`);
+          }
+          const dataLines = body.split(/\r?\n/)
+            .filter((line) => line.startsWith("data:"))
+            .map((line) => line.slice(5).trim());
+          const payload = dataLines.at(-1) ?? body.trim();
+          const message = JSON.parse(payload) as JsonRpcMessage;
+          if (message.error) {
+            throw new Error(`MCP ${method} failed (${message.error.code}): ${message.error.message}`);
+          }
+          if (message.result?.isError === true) {
+            throw new Error(`MCP tool ${String(params.name)} returned an error: ${JSON.stringify(message.result)}`);
+          }
+          if (!message.result) {
+            throw new Error(`MCP ${method} returned no result: ${body}`);
+          }
+          return message.result;
+        }
 
-          test("publishes native and provider tools and executes day.get", async () => {
-            const { tools } = await client.listTools();
+        describe("Devo MCP toolserver", () => {
+          test("discovers native/provider tools and invokes them", async () => {
+            await waitForToolserver();
+            const initialized = await rpc(1, "initialize", {
+              protocolVersion,
+              capabilities: {},
+              clientInfo: { name: "devo-typescript-smoke", version: "0.1.0" },
+            });
+            expect(initialized.protocolVersion).toBe(protocolVersion);
+
+            const catalog = await rpc(2, "tools/list", {});
+            const tools = catalog.tools as Array<{ name: string }>;
             const names = new Set(tools.map((tool) => tool.name));
             const required = [
               "day.get",
@@ -1188,39 +1224,33 @@ toolserver:
               "github.comment_issue",
               "github.closes_issue",
             ];
-            const missing = required.filter((name) => !names.has(name));
-            expect(missing).toEqual([]);
+            expect(required.filter((name) => !names.has(name))).toEqual([]);
             expect([...names].some((name) => name.startsWith("grafana."))).toBe(true);
 
-            const result = await client.callTool({
+            const day = await rpc(3, "tools/call", {
               name: "day.get",
               arguments: { timezone: "America/New_York" },
             });
-            expect(result.isError).not.toBe(true);
-            const output = JSON.stringify(result);
+            const dayOutput = JSON.stringify(day);
             for (const field of ["America/New_York", "date", "weekday", "tomorrow", "yesterday"]) {
-              expect(output).toContain(field);
+              expect(dayOutput).toContain(field);
             }
-          }, 15_000);
 
-          test("executes the configured GitHub provider tools", async () => {
-            const repoInfo = await client.callTool({
+            const repoInfo = await rpc(4, "tools/call", {
               name: "github.get_repo_info",
               arguments: {},
             });
-            expect(repoInfo.isError).not.toBe(true);
             const repoOutput = JSON.stringify(repoInfo);
             for (const field of ["owner", "repo", "fullName"]) {
               expect(repoOutput).toContain(field);
             }
 
-            const search = await client.callTool({
+            const search = await rpc(5, "tools/call", {
               name: "github.search_issues",
               arguments: { query: "", state: "all" },
             });
-            expect(search.isError).not.toBe(true);
             const searchOutput = JSON.stringify(search);
             expect(searchOutput).toContain("total");
             expect(searchOutput).toContain("issues");
-          }, 15_000);
+          }, 60_000);
         });

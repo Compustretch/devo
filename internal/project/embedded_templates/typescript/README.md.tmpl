@@ -11,15 +11,22 @@ bun run build
 
 ## Toolserver smoke test
 
-Enable the toolserver, start the local stack, then run the generated MCP integration test:
+Enable the toolserver and start the local stack:
 
 ```bash
 devo add toolserver
 devo dev
-bun run test:toolserver
 ```
 
-The test connects to `TOOLSERVER_URL` (default `http://127.0.0.1:8000/mcp`), checks the MCP tool catalog, and invokes native and GitHub tools. Set `TOOLSERVER_URL` if the server uses a different endpoint.
+For an existing project adopted with `devo init typescript .`, run the generated test directly:
+
+```bash
+bun test tests/toolserver_smoke.test.ts
+```
+
+A project created from the TypeScript template can also use `bun run test:toolserver`.
+
+The test uses Bun's built-in test runner and `fetch`, so no extra MCP SDK dependency is needed. It connects to `TOOLSERVER_URL` (default `http://127.0.0.1:8000/mcp`), checks the MCP tool catalog, and invokes native and GitHub tools. Configure `GH_REPO` in `.env` and `GITHUB_TOKEN` in `.auth` before running the GitHub checks.
 
 ## Local services
 

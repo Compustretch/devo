@@ -369,7 +369,11 @@ func ResolveFor(enabled map[string]bool, settings map[string]map[string]any, pro
 		}
 
 		s.Compose = subMap(compose, vars)
-		if adopted {
+		// Toolserver smoke tests verify the client's connection to shared
+		// infrastructure; unlike service demo tests, they also belong in
+		// adopted applications. Keep other generated smoke tests out of apps
+		// that Devo did not scaffold.
+		if adopted && s.Name != "toolserver" {
 			s.Smoke = nil
 		}
 		if s.Datasource != nil {
