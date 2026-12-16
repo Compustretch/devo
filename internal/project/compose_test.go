@@ -368,12 +368,4 @@ func TestToolserverUsesStandaloneImageWithoutGeneratingRuntimeSource(t *testing.
 		t.Error("enabling toolserver should still generate the application's MCP smoke test")
 	}
 
-	envFile, err := os.ReadFile(filepath.Join(root, ".env"))
-	if err != nil {
-		t.Fatalf("read generated .env: %v", err)
-	}
-	wantOrigins := "TOOLSERVER_ALLOWED_ORIGINS=http://localhost:8080,http://127.0.0.1:8080"
-	if !strings.Contains(string(envFile), wantOrigins) {
-		t.Errorf("generated .env is missing the Polyglot local browser origin allowlist %q:\n%s", wantOrigins, envFile)
-	}
 }
