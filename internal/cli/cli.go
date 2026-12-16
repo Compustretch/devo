@@ -156,7 +156,7 @@ func initProject(args []string) error {
 		template = "typescript"
 	}
 	if !project.ValidTemplate(template) {
-		return fmt.Errorf("unsupported template %q; try `devo init rust <name>`", template)
+		return fmt.Errorf("unsupported template %q; try `devo init rust <name>` or `devo init typescript <name>`", template)
 	}
 
 	if len(rest) < 2 {

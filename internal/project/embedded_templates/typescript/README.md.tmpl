@@ -11,9 +11,10 @@ bun run build
 
 ## Toolserver smoke test
 
-Start the Devo services from this project, then run the generated MCP integration test:
+Enable the toolserver, start the local stack, then run the generated MCP integration test:
 
 ```bash
+devo add toolserver
 devo dev
 bun run test:toolserver
 ```
