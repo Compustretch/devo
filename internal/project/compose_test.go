@@ -303,13 +303,13 @@ func TestToolserverUsesStandaloneImageWithoutGeneratingRuntimeSource(t *testing.
 	}
 
 	compose := readYAML(t, root, "compose.yaml")
-	services := compose["services"].(map[string]any)
-	if len(services) != 1 {
-		t.Fatalf("toolserver must not enable infrastructure providers; got services %v", services)
+	composeServices := compose["services"].(map[string]any)
+	if len(composeServices) != 1 {
+		t.Fatalf("toolserver must not enable infrastructure providers; got services %v", composeServices)
 	}
-	toolserver, ok := services["toolserver"].(map[string]any)
+	toolserver, ok := composeServices["toolserver"].(map[string]any)
 	if !ok {
-		t.Fatalf("compose has no toolserver service: %v", services)
+		t.Fatalf("compose has no toolserver service: %v", composeServices)
 	}
 	expected, err := services.Resolve(map[string]bool{"toolserver": true}, nil, "app")
 	if err != nil {
