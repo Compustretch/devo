@@ -421,7 +421,6 @@ func TestAddToolserverWithPositionalProjectDirectory(t *testing.T) {
 		strings.Contains(string(compose), "\n  redis:") {
 		t.Errorf("adding toolserver must create only its own container:\n%s", compose)
 	}
-
 	endpoint, err := os.ReadFile(filepath.Join(root, ".env"))
 	if err != nil {
 		t.Fatal(err)
@@ -432,8 +431,43 @@ func TestAddToolserverWithPositionalProjectDirectory(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "platform/toolserver")); err == nil {
 		t.Error("Devo must not copy the toolserver implementation into the application")
 	}
-	if _, err := os.Stat(filepath.Join(root, "tests/toolserver_smoke.rs")); err == nil {
-		t.Error("adopted projects must not receive generated smoke tests")
+	if _, err := os.Stat(filepath.Join(root, "tests/toolserver_smoke.rs")); err != nil {
+		t.Errorf("adopted Rust projects must receive the toolserver connectivity smoke test: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "tests/clickhouse_smoke.rs")); err == nil {
+		t.Error("adopted projects must not receive unrelated service demo smoke tests")
+	}
+}
+
+func TestInitTypeScriptInPlaceGetsToolserverSmokeTest(t *testing.T) {
+	root := chdirTemp(t, "coda2")
+	packageJSON := []byte("{\n  \"name\": \"existing-client\"\n}\n")
+	if err := os.WriteFile("package.json", packageJSON, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if status := Run([]string{"init", "typescript", "."}); status != 0 {
+		t.Fatalf("init typescript . returned %d", status)
+	}
+	if status := Run([]string{"add", "toolserver", "."}); status != 0 {
+		t.Fatalf("add toolserver . returned %d", status)
+	}
+	if _, err := os.Stat(filepath.Join(root, "tests", "toolserver_smoke.test.ts")); err != nil {
+		t.Fatalf("adopted TypeScript client did not receive toolserver smoke test: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, "package.json"))
+	if err != nil { t.Fatal(err) }
+	if string(got) != string(packageJSON) {
+		t.Fatalf("in-place init modified existing package.json:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, "src", "index.ts")); err == nil {
+		t.Fatal("in-place init copied a new application scaffold into the client")
+	}
+	if status := Run([]string{"remove", "toolserver", "."}); status != 0 {
+		t.Fatalf("remove toolserver . returned %d", status)
+	}
+	if _, err := os.Stat(testPath); !os.IsNotExist(err) {
+		t.Errorf("removing toolserver should remove its generated smoke test; stat error: %v", err)
 	}
 }
 
