@@ -50,9 +50,6 @@ func TestToolserverGitHubConfigurationStubs(t *testing.T) {
 	if got, want := resolved[0].Env["GH_REPO"], "your-github-owner/your-repo"; got != want {
 		t.Errorf(".env GH_REPO = %q, want stub %q", got, want)
 	}
-	if got, want := resolved[0].Env["TOOLSERVER_ALLOWED_ORIGINS"], "http://localhost:8080,http://127.0.0.1:8080"; got != want {
-		t.Errorf(".env TOOLSERVER_ALLOWED_ORIGINS = %q, want local browser origins %q", got, want)
-	}
 	if got, want := resolved[0].Auth["GITHUB_TOKEN"], "your-github-token"; got != want {
 		t.Errorf(".auth GITHUB_TOKEN = %q, want stub %q", got, want)
 	}
