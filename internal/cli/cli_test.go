@@ -448,3 +448,28 @@ func TestDirectoryPositionalIsScopedToAdd(t *testing.T) {
 		t.Fatal("positional directory and --dir were both accepted")
 	}
 }
+
+func TestInitTypeScriptAliasMatchesCanonicalTemplate(t *testing.T) {
+	root := chdirTemp(t, "parent")
+
+	for _, template := range []string{"ts", "typescript"} {
+		name := template + "-app"
+		if status := Run([]string{"init", template, name}); status != 0 {
+			t.Fatalf("init %s returned %d", template, status)
+		}
+		dir := filepath.Join(root, name)
+		cfg, err := os.ReadFile(filepath.Join(dir, "devo.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(cfg), `language: "typescript"`) {
+			t.Errorf("init %s did not normalize project language:\n%s", template, cfg)
+		}
+		if status := Run([]string{"add", "toolserver", "--dir", dir}); status != 0 {
+			t.Fatalf("add toolserver for %s returned %d", template, status)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "tests", "toolserver_smoke.test.ts")); err != nil {
+			t.Errorf("init %s did not generate the TypeScript toolserver smoke test: %v", template, err)
+		}
+	}
+}

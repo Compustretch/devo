@@ -1138,3 +1138,89 @@ toolserver:
 
             println!("ok: MCP exposes {} tools and successfully invokes day.get, github.get_repo_info, and github.search_issues", names.len());
         }
+    typescript:
+      tests/toolserver_smoke.test.ts: |
+        import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+        import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+        import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+
+        const endpoint = process.env.TOOLSERVER_URL ?? "http://127.0.0.1:8000/mcp";
+        const healthURL = new URL("/healthz", endpoint);
+
+        async function waitForToolserver(): Promise<void> {
+          let lastError = "health endpoint did not return a successful response";
+          for (let attempt = 0; attempt < 30; attempt += 1) {
+            try {
+              const response = await fetch(healthURL);
+              if (response.ok) return;
+              lastError = `HTTP ${response.status}`;
+            } catch (error) {
+              lastError = error instanceof Error ? error.message : String(error);
+            }
+            await Bun.sleep(1_000);
+          }
+          throw new Error(
+            `Toolserver did not become healthy after 30 seconds: ${lastError}. Is the stack running? Start it with \`devo dev\`.`,
+          );
+        }
+
+        describe("Devo MCP toolserver", () => {
+          const client = new Client({ name: "devo-typescript-smoke", version: "0.1.0" });
+
+          beforeAll(async () => {
+            await waitForToolserver();
+            const transport = new StreamableHTTPClientTransport(new URL(endpoint));
+            await client.connect(transport);
+          }, 35_000);
+
+          afterAll(async () => {
+            await client.close();
+          });
+
+          test("publishes native and provider tools and executes day.get", async () => {
+            const { tools } = await client.listTools();
+            const names = new Set(tools.map((tool) => tool.name));
+            const required = [
+              "day.get",
+              "github.get_repo_info",
+              "github.create_issue",
+              "github.search_issues",
+              "github.comment_issue",
+              "github.closes_issue",
+            ];
+            const missing = required.filter((name) => !names.has(name));
+            expect(missing).toEqual([]);
+            expect([...names].some((name) => name.startsWith("grafana."))).toBe(true);
+
+            const result = await client.callTool({
+              name: "day.get",
+              arguments: { timezone: "America/New_York" },
+            });
+            expect(result.isError).not.toBe(true);
+            const output = JSON.stringify(result);
+            for (const field of ["America/New_York", "date", "weekday", "tomorrow", "yesterday"]) {
+              expect(output).toContain(field);
+            }
+          }, 15_000);
+
+          test("executes the configured GitHub provider tools", async () => {
+            const repoInfo = await client.callTool({
+              name: "github.get_repo_info",
+              arguments: {},
+            });
+            expect(repoInfo.isError).not.toBe(true);
+            const repoOutput = JSON.stringify(repoInfo);
+            for (const field of ["owner", "repo", "fullName"]) {
+              expect(repoOutput).toContain(field);
+            }
+
+            const search = await client.callTool({
+              name: "github.search_issues",
+              arguments: { query: "", state: "all" },
+            });
+            expect(search.isError).not.toBe(true);
+            const searchOutput = JSON.stringify(search);
+            expect(searchOutput).toContain("total");
+            expect(searchOutput).toContain("issues");
+          }, 15_000);
+        });
