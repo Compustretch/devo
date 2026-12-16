@@ -24,7 +24,7 @@ func TestHelpManualSeparatesSupportedCommandsFromRoadmap(t *testing.T) {
 
 func TestCommandHelpReturnsSupportedSectionOnly(t *testing.T) {
 	for command, wants := range map[string][]string{
-		"init":    {"devo init <template> <name>", "Current template:"},
+		"init":    {"devo init <template> <name>", "Current templates:"},
 		"dev":     {"devo dev [--dir <path>]", "scripts/start/", "scripts/stop/"},
 		"down":    {"devo down [--dir <path>]", "reverse"},
 		"help":    {"devo help [command]", "ROADMAP section"},
