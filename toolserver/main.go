@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -232,8 +233,31 @@ func allowedHost(host string) bool {
 	return allowlisted(host, os.Getenv("TOOLSERVER_ALLOWED_HOSTS"), loopbackHosts)
 }
 
+// isLoopbackBrowserOrigin accepts browser clients served from a local development
+// origin without coupling the toolserver to a particular application or port.
+// Non-loopback origins still require an explicit TOOLSERVER_ALLOWED_ORIGINS entry.
+func isLoopbackBrowserOrigin(origin string) bool {
+	parsed, err := url.Parse(origin)
+	if err != nil || parsed.Host == "" || parsed.User != nil ||
+		parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return false
+	}
+	if !strings.EqualFold(parsed.Scheme, "http") && !strings.EqualFold(parsed.Scheme, "https") {
+		return false
+	}
+
+	hostname := parsed.Hostname()
+	if strings.EqualFold(hostname, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(hostname)
+	return ip != nil && ip.IsLoopback()
+}
+
 func allowedOrigin(origin string) bool {
-	return origin == "" || allowlisted(origin, os.Getenv("TOOLSERVER_ALLOWED_ORIGINS"), "")
+	return origin == "" ||
+		allowlisted(origin, os.Getenv("TOOLSERVER_ALLOWED_ORIGINS"), "") ||
+		isLoopbackBrowserOrigin(origin)
 }
 
 // addVaryToken appends a token to Vary without discarding existing values.
