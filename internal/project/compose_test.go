@@ -311,8 +311,16 @@ func TestToolserverUsesStandaloneImageWithoutGeneratingRuntimeSource(t *testing.
 	if !ok {
 		t.Fatalf("compose has no toolserver service: %v", services)
 	}
-	if toolserver["image"] != "ghcr.io/compustretch/toolserver:0.1.0" {
-		t.Errorf("toolserver image = %v, want ghcr.io/compustretch/toolserver:0.1.0", toolserver["image"])
+	expected, err := services.Resolve(map[string]bool{"toolserver": true}, nil, "app")
+	if err != nil {
+		t.Fatalf("resolve toolserver service config: %v", err)
+	}
+	if len(expected) != 1 {
+		t.Fatalf("resolved %d services, want only toolserver", len(expected))
+	}
+	wantImage := expected[0].Compose["image"]
+	if got := toolserver["image"]; got != wantImage {
+		t.Errorf("toolserver image = %v, want registry-configured image %v", got, wantImage)
 	}
 	if _, ok := toolserver["pull_policy"]; ok {
 		t.Errorf("toolserver pull_policy must not be set; the image is pulled from the registry")
