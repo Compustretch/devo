@@ -13,6 +13,8 @@ RUN mkdir -p /out \
 
 FROM grafana/mcp-grafana:${GRAFANA_MCP_VERSION}
 
+LABEL org.opencontainers.image.source="https://github.com/Compustretch/devo"
+
 COPY --from=builder /out/toolserver /usr/local/bin/toolserver
 
 ENV TOOLSERVER_ADDR=0.0.0.0:8000 \
