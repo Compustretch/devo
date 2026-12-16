@@ -82,6 +82,60 @@ func TestToolserverHostAndOriginAllowlist(t *testing.T) {
 	}
 }
 
+func TestToolserverLoopbackBrowserOriginsAllowedByDefault(t *testing.T) {
+	t.Setenv("TOOLSERVER_ALLOWED_ORIGINS", "")
+
+	for _, origin := range []string{
+		"http://localhost:8080",
+		"http://127.0.0.1:5173",
+		"http://[::1]:3000",
+		"https://localhost:8443",
+	} {
+		if !allowedOrigin(origin) {
+			t.Errorf("loopback browser origin %q was rejected by default", origin)
+		}
+	}
+
+	for _, origin := range []string{
+		"https://attacker.example",
+		"http://localhost.attacker.example:8080",
+		"http://127.0.0.1.attacker.example:8080",
+		"null",
+		"file://localhost",
+		"http://user@localhost:8080",
+		"http://localhost:8080/path",
+	} {
+		if allowedOrigin(origin) {
+			t.Errorf("non-loopback or malformed browser origin %q was accepted", origin)
+		}
+	}
+}
+
+func TestToolserverLoopbackBrowserOriginCORSPreflight(t *testing.T) {
+	t.Setenv("TOOLSERVER_ALLOWED_HOSTS", "")
+	t.Setenv("TOOLSERVER_ALLOWED_ORIGINS", "")
+
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	})
+	handler := requestSecurity(next)
+
+	preflight := httptest.NewRequest(http.MethodOptions, "http://localhost:8000/mcp", nil)
+	preflight.Host = "localhost:8000"
+	preflight.Header.Set("Origin", "http://localhost:8080")
+	preflight.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	preflight.Header.Set("Access-Control-Request-Headers", "content-type, mcp-protocol-version")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, preflight)
+
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("loopback preflight status = %d, want 204: %s", response.Code, response.Body.String())
+	}
+	if got := response.Header().Get("Access-Control-Allow-Origin"); got != "http://localhost:8080" {
+		t.Errorf("Access-Control-Allow-Origin = %q, want the requesting loopback origin", got)
+	}
+}
+
 func TestToolserverCORSPreflightAndActualRequest(t *testing.T) {
 	t.Setenv("TOOLSERVER_ALLOWED_HOSTS", "")
 	t.Setenv("TOOLSERVER_ALLOWED_ORIGINS", "https://app.example.test")

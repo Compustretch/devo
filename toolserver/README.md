@@ -45,7 +45,7 @@ The MCP endpoint is `http://127.0.0.1:8000/mcp`; the health endpoint is
 | `TOOLSERVER_ADDR` | `0.0.0.0:8000` | HTTP listen address |
 | `TOOLSERVER_HEALTH_URL` | `http://127.0.0.1:8000/healthz` | Health-check target |
 | `TOOLSERVER_ALLOWED_HOSTS` | loopback hosts | Additional exact Host allowlist entries |
-| `TOOLSERVER_ALLOWED_ORIGINS` | empty | Exact browser Origin allowlist |
+| `TOOLSERVER_ALLOWED_ORIGINS` | empty | Additional exact browser Origin allowlist entries; loopback browser origins are allowed by default |
 | `GRAFANA_URL` | provider default | Grafana server URL |
 | `GRAFANA_USERNAME` | provider default | Grafana username |
 | `GRAFANA_PASSWORD` | provider default | Grafana password |
@@ -53,9 +53,11 @@ The MCP endpoint is `http://127.0.0.1:8000/mcp`; the health endpoint is
 | `GRAFANA_MCP_BIN` | `/app/mcp-grafana` | Bundled Grafana MCP executable |
 
 Host values are exact matches. Loopback Host entries remain allowed when
-additional hosts are configured. Requests with an Origin header are rejected
-unless the origin is explicitly allowlisted. CORS preflight support is provided
-only for allowlisted origins.
+additional hosts are configured. HTTP(S) browser origins whose hostname is
+`localhost` or a loopback IP address are accepted by default, regardless of
+their development-server port. Other origins must be explicitly listed in
+`TOOLSERVER_ALLOWED_ORIGINS`. CORS preflight support is provided only after
+the origin passes that policy.
 
 ## MCP behavior
 
