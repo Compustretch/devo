@@ -983,7 +983,6 @@ toolserver:
   description: Standalone MCP tool server with native tools and upstream providers
   env:
     TOOLSERVER_URL: http://127.0.0.1:8000/mcp
-    TOOLSERVER_ALLOWED_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
     GH_REPO: your-github-owner/your-repo
   auth:
     GITHUB_TOKEN: your-github-token
