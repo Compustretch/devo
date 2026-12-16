@@ -411,7 +411,9 @@ func TestAddToolserverWithPositionalProjectDirectory(t *testing.T) {
 	}
 
 	compose, err := os.ReadFile(filepath.Join(root, "compose.yaml"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(string(compose), "toolserver:") ||
 		strings.Contains(string(compose), "\n  grafana:") ||
 		strings.Contains(string(compose), "\n  postgres:") ||
@@ -420,7 +422,9 @@ func TestAddToolserverWithPositionalProjectDirectory(t *testing.T) {
 		t.Errorf("adding toolserver must create only its own container:\n%s", compose)
 	}
 	endpoint, err := os.ReadFile(filepath.Join(root, ".env"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(string(endpoint), "TOOLSERVER_URL=http://127.0.0.1:8000/mcp") {
 		t.Errorf(".env does not contain the local MCP endpoint:\n%s", endpoint)
 	}
@@ -438,7 +442,9 @@ func TestAddToolserverWithPositionalProjectDirectory(t *testing.T) {
 func TestInitTypeScriptInPlaceGetsToolserverSmokeTest(t *testing.T) {
 	root := chdirTemp(t, "coda2")
 	packageJSON := []byte("{\n  \"name\": \"existing-client\"\n}\n")
-	if err := os.WriteFile("package.json", packageJSON, 0o644); err != nil { t.Fatal(err) }
+	if err := os.WriteFile("package.json", packageJSON, 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	if status := Run([]string{"init", "typescript", "."}); status != 0 {
 		t.Fatalf("init typescript . returned %d", status)
@@ -456,6 +462,12 @@ func TestInitTypeScriptInPlaceGetsToolserverSmokeTest(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "src", "index.ts")); err == nil {
 		t.Fatal("in-place init copied a new application scaffold into the client")
+	}
+	if status := Run([]string{"remove", "toolserver", "."}); status != 0 {
+		t.Fatalf("remove toolserver . returned %d", status)
+	}
+	if _, err := os.Stat(testPath); !os.IsNotExist(err) {
+		t.Errorf("removing toolserver should remove its generated smoke test; stat error: %v", err)
 	}
 }
 

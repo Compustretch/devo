@@ -67,14 +67,22 @@ func TestToolserverGitHubConfigurationStubs(t *testing.T) {
 
 func TestAdoptedProjectKeepsOnlyToolserverSmokeTests(t *testing.T) {
 	toolserver, err := ResolveFor(map[string]bool{"toolserver": true}, nil, "test", true)
-	if err != nil { t.Fatal(err) }
-	if len(toolserver) != 1 { t.Fatalf("resolved %d services, want 1", len(toolserver)) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(toolserver) != 1 {
+		t.Fatalf("resolved %d services, want 1", len(toolserver))
+	}
 	if len(toolserver[0].Smoke["typescript"]) == 0 {
 		t.Fatal("adopted TypeScript project lost the toolserver smoke test")
 	}
 	clickhouse, err := ResolveFor(map[string]bool{"clickhouse": true}, nil, "test", true)
-	if err != nil { t.Fatal(err) }
-	if len(clickhouse) != 1 { t.Fatalf("resolved %d services, want 1", len(clickhouse)) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(clickhouse) != 1 {
+		t.Fatalf("resolved %d services, want 1", len(clickhouse))
+	}
 	if len(clickhouse[0].Smoke) != 0 {
 		t.Error("adopted project should not receive ClickHouse demo smoke tests")
 	}

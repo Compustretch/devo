@@ -174,7 +174,7 @@ func GenerateFiles(root string, cfg Config) error {
 		if svc.DatasourcesFile != "" && !owned[svc.DatasourcesFile] {
 			stale = append(stale, svc.DatasourcesFile)
 		}
-		if cfg.Language != "" && !cfg.Adopted {
+		if cfg.Language != "" && (!cfg.Adopted || name == "toolserver") {
 			for path := range svc.Smoke[cfg.Language] {
 				if !owned[path] {
 					stale = append(stale, path)
