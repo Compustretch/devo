@@ -452,11 +452,14 @@ func TestInitTypeScriptInPlaceGetsToolserverSmokeTest(t *testing.T) {
 	if status := Run([]string{"add", "toolserver", "."}); status != 0 {
 		t.Fatalf("add toolserver . returned %d", status)
 	}
-	if _, err := os.Stat(filepath.Join(root, "tests", "toolserver_smoke.test.ts")); err != nil {
+	testPath := filepath.Join(root, "tests", "toolserver_smoke.test.ts")
+	if _, err := os.Stat(testPath); err != nil {
 		t.Fatalf("adopted TypeScript client did not receive toolserver smoke test: %v", err)
 	}
 	got, err := os.ReadFile(filepath.Join(root, "package.json"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if string(got) != string(packageJSON) {
 		t.Fatalf("in-place init modified existing package.json:\n%s", got)
 	}
